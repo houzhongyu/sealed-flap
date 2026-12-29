@@ -1,0 +1,14 @@
+{
+  "name": "sealed-flap",
+  "version": "1.0.0",
+  "description": "Anti-Sniper Commit-Reveal Confidential Launch & Uniform Clearing Desk for Flap Programmable Bonding Curves on BNB Chain",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}

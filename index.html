@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SealedFlap — Anti-Sniper Commit-Reveal Confidential Launch for Flap (BNB Chain)</title>
+  <meta name="description" content="Eliminate Block-0 MEV sniper capture on Flap bonding-curve launches using SHA-256 sealed bids, uniform-price clearing, 5% per-wallet anti-whale caps, and unrevealed griefer slashing." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <rect x="2" y="2" width="28" height="28" rx="7" stroke="#84CC16" stroke-width="2" />
+            <path d="M9 21L15 11L19 17L23 11" stroke="#84CC16" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="23" cy="11" r="2.3" fill="#F97316" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>SealedFlap</h1>
+            <span class="track-pill">BNB Chain Privacy · Flap Track</span>
+          </div>
+          <p class="brand-sub">Commit-reveal confidential auction, 5% anti-whale uniform clearing &amp; MEV sniper defense for Flap bonding curves</p>
+        </div>
+      </div>
+
+      <div class="topbar-meta">
+        <div id="runtimeBadge" class="runtime-badge runtime-sim">
+          <span class="dot"></span>
+          <span id="runtimeBadgeText">BROWSER SEALED AUCTION</span>
+        </div>
+        <button id="btnResetAuction" class="btn-ghost" type="button">Reset Launch</button>
+        <a class="btn-ghost" href="#codeSection">Solidity &amp; Flap SDK</a>
+      </div>
+    </header>
+
+    <section class="scenario-strip" aria-label="Flap Confidential Launch Scenarios">
+      <span class="strip-label">Launch Modes</span>
+      <div id="scenarioButtons" class="scenario-buttons" role="tablist">
+        <button class="scenario-btn is-active" data-scenario="fair_uniform_clear" role="tab" aria-selected="true">
+          <span class="sc-idx">01</span> Fair Uniform Clearing
+        </button>
+        <button class="scenario-btn" data-scenario="sniper_mismatch" role="tab" aria-selected="false">
+          <span class="sc-idx">02</span> Forged Reveal Guard (403)
+        </button>
+        <button class="scenario-btn" data-scenario="griefer_slash" role="tab" aria-selected="false">
+          <span class="sc-idx">03</span> Griefer Bond Slashing
+        </button>
+        <button class="scenario-btn" data-scenario="whale_cap_audit" role="tab" aria-selected="false">
+          <span class="sc-idx">04</span> 5% Anti-Whale Cap
+        </button>
+      </div>
+    </section>
+
+    <p id="scenarioDesc" class="scenario-desc"></p>
+
+    <section class="kpi-grid" aria-label="Launch Fairness Metrics">
+      <article class="kpi-card kpi-danger">
+        <div class="kpi-head">
+          <span>Public Mempool Sniper Share</span>
+          <span class="kpi-tag">Baseline</span>
+        </div>
+        <div class="kpi-value-row">
+          <strong class="kpi-val">44%</strong>
+          <span class="kpi-unit">block-0 MEV</span>
+        </div>
+        <div class="kpi-sub">Front-runs early community buyers</div>
+      </article>
+
+      <article class="kpi-card kpi-lime">
+        <div class="kpi-head">
+          <span>SealedFlap Sniper Capture</span>
+          <span id="kpiPhaseTag" class="kpi-tag">CLEARED</span>
+        </div>
+        <div class="kpi-value-row">
+          <strong id="kpiSniperPct" class="kpi-val">0%</strong>
+          <span class="kpi-unit">block-0 MEV</span>
+        </div>
+        <div id="kpiPriceSub" class="kpi-sub">Uniform fair price for all buyers</div>
+      </article>
+
+      <article class="kpi-card kpi-orange">
+        <div class="kpi-head">
+          <span>Flap Curve Seed Liquidity</span>
+          <span class="kpi-tag">BNB Pool</span>
+        </div>
+        <div class="kpi-value-row">
+          <strong id="kpiSeedBnb" class="kpi-val">—</strong>
+          <span class="kpi-unit">BNB</span>
+        </div>
+        <div id="kpiSlashSub" class="kpi-sub">Includes slashed griefer bonds</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-head">
+          <span>Anti-Whale Cap Enforcement</span>
+          <span class="kpi-tag">5% Max</span>
+        </div>
+        <div class="kpi-value-row">
+          <strong id="kpiCapLimit" class="kpi-val">500k</strong>
+          <span class="kpi-unit">tokens/wallet</span>
+        </div>
+        <div id="kpiCappedSub" class="kpi-sub">Overflow BNB refunded cleanly</div>
+      </article>
+    </section>
+
+    <div id="statusBanner" class="status-banner is-ok" role="status" aria-live="polite">
+      <span id="statusPill" class="status-pill">UNIFORM CLEARING FINALIZED</span>
+      <span id="statusMsg" class="status-msg">Initializing SealedFlap confidential auction…</span>
+    </div>
+
+    <main class="workbench-grid">
+      <section class="panel flow-panel">
+        <div class="panel-head">
+          <div>
+            <h2>3-Phase SealedFlap Commit-Reveal → Flap Bonding Curve Pipeline</h2>
+            <p class="panel-sub">Hides exact bid size &amp; limit price during Commit, enforces SHA-256 Reveal, caps whales at 5%, and seeds Flap curve</p>
+          </div>
+          <div class="legend-row">
+            <span class="legend-item"><i class="sw sw-lime"></i>Uniform Fair Fill</span>
+            <span class="legend-item"><i class="sw sw-orange"></i>5% Cap / Slashed</span>
+            <span class="legend-item"><i class="sw sw-red"></i>Tamper Blocked</span>
+          </div>
+        </div>
+
+        <div class="svg-stage">
+          <svg id="pipelineSvg" viewBox="0 0 1120 270" width="100%" height="auto" role="img" aria-label="SealedFlap 3-phase commit-reveal and uniform clearing diagram"></svg>
+        </div>
+
+        <div class="bid-controls">
+          <div class="field-group">
+            <label for="inputBidTag">Custom Bidder Label</label>
+            <input id="inputBidTag" class="dark-input" type="text" value="Retail Launch Fan" />
+          </div>
+          <div class="field-group">
+            <label for="inputBidBnb">Sealed Budget (BNB)</label>
+            <input id="inputBidBnb" class="dark-input mono-input" type="number" min="0.1" step="0.2" value="1.0" />
+          </div>
+          <div class="field-group">
+            <label for="inputBidPrice">Max Price (µBNB)</label>
+            <input id="inputBidPrice" class="dark-input mono-input" type="number" min="1.0" step="0.1" value="2.1" />
+          </div>
+          <div class="action-row">
+            <button id="btnAddAndClear" class="btn-primary" type="button">Commit + Reveal + Clear</button>
+            <button id="btnShowCommitPrivacy" class="btn-secondary-lg" type="button">Inspect Sealed Commit Phase</button>
+            <button id="btnTestTamper" class="btn-danger-outline" type="button">Test Forged Reveal (403)</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel receipt-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Clearing &amp; Verifier Telemetry</h2>
+            <p class="panel-sub">Live response from <code>/api/reveal</code> or <code>/api/clear</code></p>
+          </div>
+        </div>
+
+        <div class="receipt-meta-row">
+          <span id="httpBadge" class="http-pill http-200">HTTP 200 OK</span>
+          <span id="phaseTag" class="state-tag">PHASE: CLEARED</span>
+        </div>
+
+        <div class="checks-grid" id="checksGrid"></div>
+
+        <div class="receipt-wrap">
+          <div class="receipt-head">
+            <span>Auction Clearing Proof</span>
+            <span id="merkleTag" class="safe-tag">Flap Curve Seeded</span>
+          </div>
+          <pre id="receiptPre" class="code-block receipt-pre"></pre>
+        </div>
+      </aside>
+    </main>
+
+    <section class="tables-grid" aria-label="Sealed Orderbook and Sniper Defense">
+      <article class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Sealed Bid Book &amp; Allocation Ledger</h2>
+            <p class="panel-sub">During Commit Phase amounts stay hidden; after Reveal every valid buyer clears at one uniform price</p>
+          </div>
+          <span id="bidsCountPill" class="count-pill">6 bids</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Participant</th>
+                <th>Revealed Bid</th>
+                <th>Tokens Filled</th>
+                <th>BNB Refund</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="bidsTableBody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Public Mempool vs. SealedFlap Launch</h2>
+            <p class="panel-sub">What stays private, who sees it, and how rules are verified</p>
+          </div>
+          <span class="pill-safe">0% Sniper MEV</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Launch Property</th>
+                <th>Standard Curve</th>
+                <th>SealedFlap</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="cell-main">Bid Size &amp; Limit Price</span></td>
+                <td class="mono-nowrap text-red">Public Mempool</td>
+                <td class="mono-nowrap text-lime">SHA-256 Sealed</td>
+              </tr>
+              <tr>
+                <td><span class="cell-main">Block-0 Sniper Capture</span></td>
+                <td><span class="badge-bad">44% Supply</span></td>
+                <td><span class="badge-good">0% Captured</span></td>
+              </tr>
+              <tr>
+                <td><span class="cell-main">Max Wallet Allocation</span></td>
+                <td class="mono-nowrap text-red">Uncapped Whale</td>
+                <td class="mono-nowrap text-lime">5% Hard Cap</td>
+              </tr>
+              <tr>
+                <td><span class="cell-main">Fake Commit Griefers</span></td>
+                <td class="mono-nowrap text-dim">Unchecked</td>
+                <td class="mono-nowrap text-orange">0.05 BNB Slashed</td>
+              </tr>
+              <tr>
+                <td><span class="cell-main">Clearing Price Fairness</span></td>
+                <td class="mono-nowrap text-red">Gas-War Priority</td>
+                <td class="mono-nowrap text-lime">Uniform Price</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <section id="codeSection" class="panel sdk-panel">
+      <div class="panel-head sdk-head">
+        <div>
+          <h2><code>SealedFlapLaunchpad.sol</code> &amp; Flap Programmable Curve Integration</h2>
+          <p class="panel-sub">Drop-in BNB Smart Chain commit-reveal wrapper feeding uniform-cleared proceeds directly into Flap</p>
+        </div>
+        <div class="sdk-tools">
+          <div class="tab-group" role="tablist">
+            <button id="tabSolidity" class="tab-btn is-active" type="button" role="tab" aria-selected="true">SealedFlapLaunchpad.sol</button>
+            <button id="tabSdk" class="tab-btn" type="button" role="tab" aria-selected="false">viem Commit-Reveal SDK</button>
+          </div>
+          <button id="btnCopyCode" class="btn-secondary" type="button">Copy Code</button>
+        </div>
+      </div>
+
+      <pre id="codeBlock" class="code-block sdk-pre"></pre>
+
+      <div class="cli-footer">
+        <span>Run local SealedFlap server:</span>
+        <code>PORT=8557 node server.mjs</code>
+        <span class="cli-sep">·</span>
+        <span>Verify commit-reveal &amp; clearing suite:</span>
+        <code>node --test tests/sealed-flap.test.mjs</code>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
